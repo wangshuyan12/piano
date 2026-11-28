@@ -8,15 +8,43 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Convert to APK
-        uses: darkshredder/web-to-app-action@main
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          build-folder-path: "."
-          app-name: "Piano"
-          output-folder-path: "apk"
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Install Cordova
+        run: npm install -g cordova
+
+      - name: Create Cordova Project and Build
+        run: |
+          # 1. 创建一个基础的安卓壳子
+          cordova create myapp com.example.piano Piano
+          
+          # 2. 清空默认模板
+          rm -rf myapp/www/*
+          
+          # 3. 把你仓库里的文件（包括 index.html）全复制到壳子的 www 目录里
+          # （自动排除 .git 和 .github 文件夹，防止死循环）
+          mkdir temp_files
+          cp -a ./* temp_files/ || true
+          rm -rf temp_files/.github temp_files/.git
+          cp -r temp_files/* myapp/www/
+          
+          # 4. 开始编译 APK
+          cd myapp
+          cordova platform add android
+          cordova build android
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: piano-apk
-          path: apk/
+          # 将生成好的 APK 抓取出来
+          path: myapp/platforms/android/app/build/outputs/apk/debug/*.apk
