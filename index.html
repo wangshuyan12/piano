@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTML5多点触控钢琴 - 4个八度 · 12种大调</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 20px;
+        }
+
+        .piano-container {
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 900px;
+            margin-bottom: 30px;
+        }
+
+        .piano {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            background: #111;
+            border-radius: 5px;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            width: 100%;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .volume-slider {
+            width: 150px;
+        }
+
+        .octave-control,
+        .key-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .octave-display {
+            min-width: 40px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        select {
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            padding: 9px 12px;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            outline: none;
+        }
+
+        select option {
+            background: #26303f;
+            color: white;
+        }
+
+        .scale-display {
+            font-family: 'Consolas', 'Courier New', monospace;
+            letter-spacing: 1px;
+            background: rgba(255, 255, 255, 0.12);
+            padding: 6px 12px;
+            border-radius: 5px;
+            font-size: 0.95rem;
+        }
+
+        .instructions {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            width: 100%;
+            max-width: 900px;
+            margin-bottom: 20px;
+        }
+
+        .instructions h2 {
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .instructions p {
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+
+        .keyboard-shortcuts {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .shortcut {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+        }
+
+        button {
+            background: #4a90e2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #3a7bc8;
+        }
+
+        .active-keys {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            min-height: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .piano {
+                height: 200px;
+            }
+
+            h1 {
+                font-size: 2rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>HTML5多点触控钢琴</h1>
+            <p class="subtitle">4个八度音域 · 12种大调 · 支持多点触控、鼠标和键盘</p>
+        </header>
+
+        <div class="piano-container">
+            <canvas id="piano" class="piano"></canvas>
+            <div class="controls">
+                <div class="volume-control">
+                    <span>音量:</span>
+                    <input type="range" min="0" max="100" value="70" class="volume-slider" id="volume">
+                </div>
+                <div class="key-control">
+                    <span>调式:</span>
+                    <select id="key-select"></select>
+                    <span class="scale-display" id="scale-display"></span>
+                </div>
+                <div class="octave-control">
+                    <button id="octave-down">◀</button>
+                    <div class="octave-display" id="octave-display">4</div>
+                    <button id="octave-up">▶</button>
+                </div>
+                <button id="sustain">延音: 关</button>
+                <div class="active-keys" id="active-keys"></div>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h2>使用说明</h2>
+            <p>• 点击钢琴键或用键盘按键演奏</p>
+            <p>• 在触摸屏上支持多点触控，可以同时按下多个琴键</p>
+            <p>• 使用鼠标滚轮或触摸板双指滑动可以调整音量</p>
+            <p>• 使用左右箭头按钮切换八度，扩展音域范围</p>
+            <p>• 在「调式」下拉框中切换 12 种大调：白键始终是该调音阶音，黑键是调外半音</p>
+
+            <div class="keyboard-shortcuts" id="keyboard-shortcuts"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const canvas = document.getElementById('piano');
+            const ctx = canvas.getContext('2d');
+            const volumeSlider = document.getElementById('volume');
+            const sustainButton = document.getElementById('sustain');
+            const activeKeysDisplay = document.getElementById('active-keys');
+            const octaveDisplay = document.getElementById('octave-display');
+            const octaveUpButton = document.getElementById('octave-up');
+            const octaveDownButton = document.getElementById('octave-down');
+            const keySelect = document.getElementById('key-select');
+            const scaleDisplay = document.getElementById('scale-display');
+            const shortcutsContainer = document.getElementById('keyboard-shortcuts');
+
+            /* ==================== 乐理基础 ==================== */
+
+            const NOTE_SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+            const NOTE_FLAT  = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+            // 大调音阶：相对主音的半音数
+            const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
+
+            // 黑键相对主音的半音数（按左侧白键索引，2 和 6 之间没有黑键）
+            const BLACK_OFFSETS = [1, 3, null, 6, 8, 10, null];
+
+            // 12 种大调（root = 主音 pitch class）
+            const KEY_OPTIONS = [
+                { root: 0,  label: 'C 大调',  useFlat: false },
+                { root: 1,  label: 'D♭ 大调', useFlat: true  },
+                { root: 2,  label: 'D 大调',  useFlat: false },
+                { root: 3,  label: 'E♭ 大调', useFlat: true  },
+                { root: 4,  label: 'E 大调',  useFlat: false },
+                { root: 5,  label: 'F 大调',  useFlat: true  },
+                { root: 6,  label: 'F♯ 大调', useFlat: false },
+                { root: 7,  label: 'G 大调',  useFlat: false },
+                { root: 8,  label: 'A♭ 大调', useFlat: true  },
+                { root: 9,  label: 'A 大调',  useFlat: false },
+                { root: 10, label: 'B♭ 大调', useFlat: true  },
+                { root: 11, label: 'B 大调',  useFlat: false }
+            ];
+
+            let currentKey = KEY_OPTIONS[0];
+
+            /* ==================== 键盘映射（4 个八度） ==================== */
+
+            const keyMap = {
+                'z': { type: 'white', index: 0, octaveOffset: -1 },
+                's': { type: 'black', index: 0, octaveOffset: -1 },
+                'x': { type: 'white', index: 1, octaveOffset: -1 },
+                'd': { type: 'black', index: 1, octaveOffset: -1 },
+                'c': { type: 'white', index: 2, octaveOffset: -1 },
+                'v': { type: 'white', index: 3, octaveOffset: -1 },
+                'g': { type: 'black', index: 3, octaveOffset: -1 },
+                'b': { type: 'white', index: 4, octaveOffset: -1 },
+                'h': { type: 'black', index: 4, octaveOffset: -1 },
+                'n': { type: 'white', index: 5, octaveOffset: -1 },
+                'j': { type: 'black', index: 5, octaveOffset: -1 },
+                'm': { type: 'white', index: 6, octaveOffset: -1 },
+                ',': { type: 'white', index: 0, octaveOffset: 0 },
+                'l': { type: 'black', index: 0, octaveOffset: 0 },
+                '.': { type: 'white', index: 1, octaveOffset: 0 },
+                ';': { type: 'black', index: 1, octaveOffset: 0 },
+                '/': { type: 'white', index: 2, octaveOffset: 0 },
+                'q': { type: 'white', index: 3, octaveOffset: 0 },
+                '2': { type: 'black', index: 3, octaveOffset: 0 },
+                'w': { type: 'white', index: 4, octaveOffset: 0 },
+                '3': { type: 'black', index: 4, octaveOffset: 0 },
+                'e': { type: 'white', index: 5, octaveOffset: 0 },
+                '4': { type: 'black', index: 5, octaveOffset: 0 },
+                'r': { type: 'white', index: 6, octaveOffset: 0 },
+                't': { type: 'white', index: 0, octaveOffset: 1 },
+                '6': { type: 'black', index: 0, octaveOffset: 1 },
+                'y': { type: 'white', index: 1, octaveOffset: 1 },
+                '7': { type: 'black', index: 1, octaveOffset: 1 },
+                'u': { type: 'white', index: 2, octaveOffset: 1 },
+                'i': { type: 'white', index: 3, octaveOffset: 1 },
+                '9': { type: 'black', index: 3, octaveOffset: 1 },
+                'o': { type: 'white', index: 4, octaveOffset: 1 },
+                '0': { type: 'black', index: 4, octaveOffset: 1 },
+                'p': { type: 'white', index: 5, octaveOffset: 1 },
+                '[': { type: 'black', index: 5, octaveOffset: 1 },
+                ']': { type: 'white', index: 6, octaveOffset: 1 }
+            };
+
+            // 说明区展示的快捷键（低音区一行）
+            const SHORTCUT_LIST = ['z', 's', 'x', 'd', 'c', 'v', 'g', 'b', 'h', 'n', 'j', 'm', ','];
+
+            /* ==================== 状态 ==================== */
+
+            let activeKeys = new Set();
+            let sustain = false;
+            let audioContext;
+            let masterGain;
+            let baseOctave = 4;      // 画布第 0 个八度对应的主音八度（C4 = 中央C）
+
+            /* ==================== 音高计算 ==================== */
+
+            // 当前调式的音名
+            function noteName(pitchClass) {
+                return (currentKey.useFlat ? NOTE_FLAT : NOTE_SHARP)[pitchClass];
+            }
+
+            /**
+             * 根据按键位置算出实际音高
+             * @param {string} type  'white' | 'black'
+             * @param {number} canvasOct  画布上的八度索引 0~3
+             * @param {number} index  白键 0~6 / 黑键 0~6
+             * @returns {{pitchClass:number, octave:number, midi:number}|null}
+             */
+            function getNoteInfo(type, canvasOct, index) {
+                let rel;
+                if (type === 'white') {
+                    rel = currentKey.root + MAJOR_SCALE[index];
+                } else {
+                    const off = BLACK_OFFSETS[index];
+                    if (off === null || off === undefined) return null;
+                    rel = currentKey.root + off;
+                }
+
+                const octShift = Math.floor(rel / 12);
+                const pitchClass = ((rel % 12) + 12) % 12;
+                const octave = (baseOctave + canvasOct - 1) + octShift;
+
+                return {
+                    pitchClass: pitchClass,
+                    octave: octave,
+                    midi: (octave + 1) * 12 + pitchClass
+                };
+            }
+
+            function midiToFrequency(midi) {
+                return 440 * Math.pow(2, (midi - 69) / 12);
+            }
+
+            /* ==================== 音频 ==================== */
+
+            function initAudio() {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioContext.createGain();
+                masterGain.connect(audioContext.destination);
+                updateVolume();
+            }
+
+            function ensureAudio() {
+                if (!audioContext) initAudio();
+                if (audioContext.state === 'suspended') audioContext.resume();
+            }
+
+            function updateVolume() {
+                if (masterGain) {
+                    const volume = volumeSlider.value / 100;
+                    masterGain.gain.value = volume * volume;
+                }
+            }
+
+            function playNote(type, canvasOct, index) {
+                ensureAudio();
+
+                const info = getNoteInfo(type, canvasOct, index);
+                if (!info) return null;
+
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(masterGain);
+
+                oscillator.type = 'sine';
+                oscillator.frequency.value = midiToFrequency(info.midi);
+
+                const now = audioContext.currentTime;
+                gainNode.gain.setValueAtTime(0, now);
+                gainNode.gain.linearRampToValueAtTime(0.8, now + 0.01);
+
+                if (!sustain) {
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1);
+                }
+
+                oscillator.start(now);
+
+                if (!sustain) {
+                    oscillator.stop(now + 1);
+                }
+
+                return { oscillator, gainNode };
+            }
+
+            /* ==================== 绘制 ==================== */
+
+            function resizeCanvas() {
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+                drawPiano();
+            }
+
+            function drawPiano() {
+                const width = canvas.width;
+                const height = canvas.height;
+                const whiteKeyWidth = width / 28;   // 4 个八度 × 7 个白键
+                const blackKeyWidth = whiteKeyWidth * 0.6;
+                const blackKeyHeight = height * 0.6;
+
+                ctx.clearRect(0, 0, width, height);
+
+                // ---- 白键 ----
+                for (let octave = 0; octave < 4; octave++) {
+                    for (let i = 0; i < 7; i++) {
+                        const x = (octave * 7 + i) * whiteKeyWidth;
+                        const isActive = activeKeys.has(`white-${octave}-${i}`);
+
+                        ctx.fillStyle = isActive ? '#4a90e2' : 'white';
+                        ctx.fillRect(x, 0, whiteKeyWidth - 1, height);
+
+                        ctx.strokeStyle = '#ccc';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x, 0, whiteKeyWidth - 1, height);
+
+                        if (octave === 0) {
+                            const info = getNoteInfo('white', octave, i);
+                            ctx.fillStyle = isActive ? 'white' : '#222';
+                            ctx.font = 'bold 13px Arial';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(noteName(info.pitchClass), x + whiteKeyWidth / 2, height - 10);
+                        }
+                    }
+                }
+
+                // ---- 黑键 ----
+                for (let octave = 0; octave < 4; octave++) {
+                    for (let i = 0; i < 7; i++) {
+                        if (BLACK_OFFSETS[i] === null) continue;
+
+                        const x = (octave * 7 + i) * whiteKeyWidth + (whiteKeyWidth - blackKeyWidth / 2);
+                        const isActive = activeKeys.has(`black-${octave}-${i}`);
+
+                        ctx.fillStyle = isActive ? '#2c5aa0' : 'black';
+                        ctx.fillRect(x, 0, blackKeyWidth, blackKeyHeight);
+
+                        ctx.strokeStyle = '#333';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x, 0, blackKeyWidth, blackKeyHeight);
+
+                        if (octave === 0) {
+                            const info = getNoteInfo('black', octave, i);
+                            ctx.fillStyle = isActive ? 'white' : '#bbb';
+                            ctx.font = '10px Arial';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(noteName(info.pitchClass), x + blackKeyWidth / 2, blackKeyHeight - 10);
+                        }
+                    }
+                }
+
+                // ---- 八度分隔线 ----
+                ctx.strokeStyle = '#888';
+                ctx.lineWidth = 2;
+                for (let i = 1; i < 4; i++) {
+                    const x = i * 7 * whiteKeyWidth;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                    ctx.stroke();
+                }
+            }
+
+            /* ==================== 命中检测 ==================== */
+
+            function getKeyAtPosition(x, y) {
+                const width = canvas.width;
+                const height = canvas.height;
+                const whiteKeyWidth = width / 28;
+                const blackKeyWidth = whiteKeyWidth * 0.6;
+                const blackKeyHeight = height * 0.6;
+
+                // 黑键优先
+                for (let octave = 0; octave < 4; octave++) {
+                    for (let i = 0; i < 7; i++) {
+                        if (BLACK_OFFSETS[i] === null) continue;
+
+                        const blackX = (octave * 7 + i) * whiteKeyWidth + (whiteKeyWidth - blackKeyWidth / 2);
+
+                        if (x >= blackX && x <= blackX + blackKeyWidth &&
+                            y >= 0 && y <= blackKeyHeight) {
+                            return { id: `black-${octave}-${i}`, type: 'black', octave: octave, index: i };
+                        }
+                    }
+                }
+
+                // 白键
+                for (let octave = 0; octave < 4; octave++) {
+                    for (let i = 0; i < 7; i++) {
+                        const whiteX = (octave * 7 + i) * whiteKeyWidth;
+
+                        if (x >= whiteX && x <= whiteX + whiteKeyWidth &&
+                            y >= 0 && y <= height) {
+                            return { id: `white-${octave}-${i}`, type: 'white', octave: octave, index: i };
+                        }
+                    }
+                }
+
+                return null;
+            }
+
+            /* ==================== 鼠标 / 触摸 ==================== */
+
+            function handleMouseDown(e) {
+                const rect = canvas.getBoundingClientRect();
+                const key = getKeyAtPosition(e.clientX - rect.left, e.clientY - rect.top);
+
+                if (key) {
+                    activeKeys.add(key.id);
+                    playNote(key.type, key.octave, key.index);
+                    drawPiano();
+                    updateActiveKeysDisplay();
+                }
+            }
+
+            function handleMouseUp(e) {
+                const rect = canvas.getBoundingClientRect();
+                const key = getKeyAtPosition(e.clientX - rect.left, e.clientY - rect.top);
+
+                if (key) {
+                    activeKeys.delete(key.id);
+                    drawPiano();
+                    updateActiveKeysDisplay();
+                }
+            }
+
+            function handleTouchStart(e) {
+                e.preventDefault();
+                ensureAudio();
+
+                const rect = canvas.getBoundingClientRect();
+                const touches = e.changedTouches;
+
+                for (let i = 0; i < touches.length; i++) {
+                    const key = getKeyAtPosition(
+                        touches[i].clientX - rect.left,
+                        touches[i].clientY - rect.top
+                    );
+
+                    if (key) {
+                        activeKeys.add(key.id);
+                        playNote(key.type, key.octave, key.index);
+                    }
+                }
+
+                drawPiano();
+                updateActiveKeysDisplay();
+            }
+
+            function handleTouchEnd(e) {
+                e.preventDefault();
+
+                const rect = canvas.getBoundingClientRect();
+                const touches = e.changedTouches;
+
+                for (let i = 0; i < touches.length; i++) {
+                    const key = getKeyAtPosition(
+                        touches[i].clientX - rect.left,
+                        touches[i].clientY - rect.top
+                    );
+
+                    if (key) {
+                        activeKeys.delete(key.id);
+                    }
+                }
+
+                drawPiano();
+                updateActiveKeysDisplay();
+            }
+
+            /* ==================== 键盘 ==================== */
+
+            function handleKeyDown(e) {
+                const k = e.key.toLowerCase();
+                if (!keyMap.hasOwnProperty(k)) return;
+                if (e.repeat) return;
+
+                const info = keyMap[k];
+                const canvasOct = info.octaveOffset + 1;
+                const id = `${info.type}-${canvasOct}-${info.index}`;
+
+                activeKeys.add(id);
+                playNote(info.type, canvasOct, info.index);
+
+                drawPiano();
+                updateActiveKeysDisplay();
+            }
+
+            function handleKeyUp(e) {
+                const k = e.key.toLowerCase();
+                if (!keyMap.hasOwnProperty(k)) return;
+
+                const info = keyMap[k];
+                const canvasOct = info.octaveOffset + 1;
+                const id = `${info.type}-${canvasOct}-${info.index}`;
+
+                activeKeys.delete(id);
+
+                drawPiano();
+                updateActiveKeysDisplay();
+            }
+
+            /* ==================== 界面更新 ==================== */
+
+            function updateActiveKeysDisplay() {
+                if (activeKeys.size === 0) {
+                    activeKeysDisplay.textContent = '没有活动键';
+                    return;
+                }
+
+                const names = [];
+                activeKeys.forEach(id => {
+                    const parts = id.split('-');
+                    const info = getNoteInfo(parts[0], parseInt(parts[1]), parseInt(parts[2]));
+                    if (info) names.push(noteName(info.pitchClass) + info.octave);
+                });
+
+                activeKeysDisplay.textContent = `活动键: ${names.join(', ')}`;
+            }
+
+            function updateShortcutLabels() {
+                shortcutsContainer.innerHTML = SHORTCUT_LIST.map(k => {
+                    const info = keyMap[k];
+                    const canvasOct = info.octaveOffset + 1;
+                    const note = getNoteInfo(info.type, canvasOct, info.index);
+                    const label = note ? noteName(note.pitchClass) + note.octave : '';
+                    const keyLabel = /^[a-z]$/.test(k) ? k.toUpperCase() : k;
+                    return `<div class="shortcut"><span>${keyLabel}</span><span>${label}</span></div>`;
+                }).join('');
+            }
+
+            function updateScaleDisplay() {
+                const names = MAJOR_SCALE.map(step => noteName((currentKey.root + step) % 12));
+                scaleDisplay.textContent = names.join(' ');
+            }
+
+            /* ==================== 调式切换 ==================== */
+
+            function setKey(index) {
+                currentKey = KEY_OPTIONS[index];
+
+                // 切换调式时清空按下的键，避免残留音符
+                activeKeys.clear();
+
+                drawPiano();
+                updateActiveKeysDisplay();
+                updateShortcutLabels();
+                updateScaleDisplay();
+            }
+
+            /* ==================== 其他控制 ==================== */
+
+            function toggleSustain() {
+                sustain = !sustain;
+                sustainButton.textContent = `延音: ${sustain ? '开' : '关'}`;
+            }
+
+            function changeOctave(delta) {
+                baseOctave = Math.max(2, Math.min(6, baseOctave + delta));
+                octaveDisplay.textContent = baseOctave;
+                updateActiveKeysDisplay();
+                updateShortcutLabels();
+            }
+
+            function handleWheel(e) {
+                e.preventDefault();
+                const delta = e.deltaY > 0 ? -5 : 5;
+                const newVolume = Math.min(100, Math.max(0, parseInt(volumeSlider.value) + delta));
+                volumeSlider.value = newVolume;
+                updateVolume();
+            }
+
+            /* ==================== 初始化 ==================== */
+
+            function buildKeySelect() {
+                KEY_OPTIONS.forEach((opt, i) => {
+                    const el = document.createElement('option');
+                    el.value = i;
+                    el.textContent = opt.label;
+                    keySelect.appendChild(el);
+                });
+                keySelect.value = 0;
+            }
+
+            function initEventListeners() {
+                canvas.addEventListener('mousedown', handleMouseDown);
+                document.addEventListener('mouseup', handleMouseUp);
+
+                canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+                canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+                canvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+
+                document.addEventListener('keydown', handleKeyDown);
+                document.addEventListener('keyup', handleKeyUp);
+
+                volumeSlider.addEventListener('input', updateVolume);
+                sustainButton.addEventListener('click', toggleSustain);
+                octaveUpButton.addEventListener('click', () => changeOctave(1));
+                octaveDownButton.addEventListener('click', () => changeOctave(-1));
+                keySelect.addEventListener('change', () => setKey(parseInt(keySelect.value)));
+                canvas.addEventListener('wheel', handleWheel, { passive: false });
+
+                window.addEventListener('resize', resizeCanvas);
+            }
+
+            function init() {
+                buildKeySelect();
+                resizeCanvas();
+                initAudio();
+                initEventListeners();
+                updateActiveKeysDisplay();
+                updateShortcutLabels();
+                updateScaleDisplay();
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
