@@ -24,27 +24,28 @@ jobs:
 
       - name: Create Cordova Project and Build
         run: |
-          # 1. 创建一个基础的安卓壳子
+          # 1. 创建基础安卓壳子
           cordova create myapp com.example.piano Piano
           
           # 2. 清空默认模板
           rm -rf myapp/www/*
           
-          # 3. 把你仓库里的文件（包括 index.html）全复制到壳子的 www 目录里
-          # （自动排除 .git 和 .github 文件夹，防止死循环）
-          mkdir temp_files
-          cp -a ./* temp_files/ || true
-          rm -rf temp_files/.github temp_files/.git
-          cp -r temp_files/* myapp/www/
+          # 3. 用 rsync 安全地把你的代码复制过去（排除 .git 和 .github）
+          rsync -av --exclude='.git' --exclude='.github' --exclude='myapp' ./ myapp/www/
           
-          # 4. 开始编译 APK
+          # 4. 进入项目并添加安卓平台
           cd myapp
           cordova platform add android
+          
+          # 5. 将 Gradle 的下载源替换为阿里云镜像，解决 429 限流报错
+          sed -i 's|mavenCentral()|maven { url "https://maven.aliyun.com/repository/public" }\n        mavenCentral()|g' platforms/android/build.gradle
+          sed -i 's|google()|maven { url "https://maven.aliyun.com/repository/google" }\n        google()|g' platforms/android/build.gradle
+          
+          # 6. 开始打包
           cordova build android
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: piano-apk
-          # 将生成好的 APK 抓取出来
           path: myapp/platforms/android/app/build/outputs/apk/debug/*.apk
